@@ -1,0 +1,71 @@
+"""재시도 정책과 SSE 파싱 (설계서 §4-2)."""
+
+import math
+import re
+from collections.abc import Iterable, Iterator
+from dataclasses import dataclass
+
+# 2.0 ** 1024부터 float 오버플로다. 지수를 1023까지 자르면 계산 결과는 여전히
+# max_delay_s 이상이라, [0, max_delay_s]로 자른 값이 달라지지 않는다.
+_MAX_BACKOFF_EXPONENT = 1023
+
+# Retry-After의 delay-seconds 형식. 정수·소수만 숫자로 본다.
+# HTTP-date("Wed, 21 Oct 2015 ..."), "12s", "nan", "inf"는 숫자가 아니다.
+_RETRY_AFTER_SECONDS = re.compile(r"[+-]?[0-9]+(?:\.[0-9]+)?")
+
+# SSE 스트림의 끝을 알리는 data 내용.
+_SSE_DONE = "[DONE]"
+_SSE_DATA_FIELD = "data"
+
+
+@dataclass(frozen=True, slots=True)
+class RetryPolicy:
+    max_attempts: int = 3  # 첫 시도 포함
+    base_delay_s: float = 0.5
+    max_delay_s: float = 60.0
+    retry_on_status: frozenset[int] = frozenset({429, 500, 502, 503, 504})
+
+    def delay_for(self, attempt: int, retry_after: str | None) -> float:
+        """attempt(1부터) 번째 재시도 전에 기다릴 초. 결과는 [0, max_delay_s] 안이다."""
+        if retry_after is not None:
+            seconds = _retry_after_seconds(retry_after)
+            if seconds is not None:
+                return _clamp(seconds, self.max_delay_s)
+        return _clamp(_backoff_delay(self.base_delay_s, attempt), self.max_delay_s)
+
+
+def _retry_after_seconds(value: str) -> float | None:
+    """Retry-After 값을 초로 바꾼다. 숫자가 아니면 None."""
+    text = value.strip()
+    if _RETRY_AFTER_SECONDS.fullmatch(text) is None:
+        return None
+    seconds = float(text)
+    if not math.isfinite(seconds):
+        return None
+    return seconds
+
+
+def _backoff_delay(base_delay_s: float, attempt: int) -> float:
+    """지수 백오프: base_delay_s * 2 ** (attempt - 1)."""
+    exponent = min(attempt - 1, _MAX_BACKOFF_EXPONENT)
+    return base_delay_s * 2.0**exponent
+
+
+def _clamp(seconds: float, max_delay_s: float) -> float:
+    return min(max(seconds, 0.0), max_delay_s)
+
+
+def iter_sse_data(lines: Iterable[str]) -> Iterator[str]:
+    """SSE 줄들에서 data 필드의 내용만 차례로 낸다. "[DONE]"을 만나면 멈춘다.
+
+    빈 data, 주석(":"로 시작) 줄, event 등 다른 필드 줄은 건너뛴다.
+    """
+    for line in lines:
+        field, _, value = line.partition(":")
+        # 내용 앞뒤의 공백과 줄 끝의 \r\n을 함께 뗀다.
+        payload = value.strip()
+        if field != _SSE_DATA_FIELD or not payload:
+            continue
+        if payload == _SSE_DONE:
+            return
+        yield payload

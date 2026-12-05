@@ -6,7 +6,7 @@
 
 | 패키지 | 내용 | 상태 |
 |---|---|---|
-| `llm-adapters` | LLM 호출(OpenAI 호환·Anthropic·Ollama), 임베딩, CLI 에이전트 실행기 | 설계 중 |
+| `llm-adapters` | LLM 호출(OpenAI 호환·Anthropic·Ollama), 임베딩, CLI 에이전트 실행기 | v0.1.0 (OpenAI 호환 chat) |
 
 ## 다른 프로젝트에서 참조하기
 

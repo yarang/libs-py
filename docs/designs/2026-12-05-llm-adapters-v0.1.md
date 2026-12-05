@@ -1,6 +1,6 @@
 # llm-adapters v0.1 설계서
 
-> 상태: 설계 (2026-12-05) — ④ 승인 대기
+> 상태: 구현 완료 (2026-12-05) — `llm-adapters-v0.1.0`. 승인 2026-12-05
 > 배경: [어댑터 후보 조사](../../../skills_for_work/docs/plans/2026-12-05-adapter-candidates.md) E1~E3. 첫 사용처는 `exaone_review.py`(두 사본)입니다.
 > 진행 방식: 테스트(⑤)와 구현(⑥)은 zai를 직접 실행해 맡기고(`env -i` + `claude -p --agent work-standards:<역할>`, 모델 `glm-5.4`), 설계·검증·리뷰는 Claude가 합니다.
 
