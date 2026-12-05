@@ -12,8 +12,9 @@ import os
 from pathlib import Path
 from llm_adapters import EXAONE, ChatClient, resolve_api_key
 
-key = resolve_api_key(EXAONE, environ=os.environ,
-                      env_file=Path.home() / ".config/server-guardian/llm.env")
+key = resolve_api_key(
+    EXAONE, environ=os.environ, env_file=Path.home() / ".config/server-guardian/llm.env"
+)
 with ChatClient.from_provider(EXAONE, key) as client:
     result = client.chat([{"role": "user", "content": "안녕"}], max_tokens=512)
 print(result.content, result.finish_reason, result.usage.completion_tokens)
@@ -30,7 +31,9 @@ print(result.content, result.finish_reason, result.usage.completion_tokens)
 from llm_adapters import ChatClient
 from llm_adapters.testing import FakeTransport, sse_response
 
-fake = FakeTransport([sse_response([{"choices": [{"delta": {"content": "hi"}, "finish_reason": "stop"}]}])])
+fake = FakeTransport(
+    [sse_response([{"choices": [{"delta": {"content": "hi"}, "finish_reason": "stop"}]}])]
+)
 client = ChatClient("https://fake/v1", "k", "m", http_client=fake.client())
 assert client.chat([{"role": "user", "content": "x"}]).content == "hi"
 assert fake.requests[0].json["stream"] is True

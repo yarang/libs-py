@@ -22,7 +22,7 @@
 
 ## 남은 작업
 
-- [ ] 카탈로그 생성 스크립트와 `verify` 최신성 검사 (구현: zai)
-- [ ] wiki `internal-libs` 동기화 절차 (노트 형식, 갱신·삭제 규칙)
-- [ ] work-standards researcher 에이전트의 탐색 순서에 2·3단계 추가
-- [ ] 후보 장부 초기 항목: [어댑터 후보 조사](../../skills_for_work/docs/plans/2026-12-05-adapter-candidates.md)의 A4~A7
+- [x] 카탈로그 생성 스크립트와 `verify` 최신성 검사 — `tools/catalog.py`, [설계](designs/2026-12-05-catalog-tool.md)
+- [x] wiki `internal-libs` 동기화 절차 — 설계 §3-6·§7
+- [x] work-standards researcher 에이전트의 탐색 순서에 2·3단계 추가 (work-standards 0.3.3)
+- [x] 후보 장부 초기 항목: [어댑터 후보 조사](../../skills_for_work/docs/plans/2026-12-05-adapter-candidates.md)의 A4~A7

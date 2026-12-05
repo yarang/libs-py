@@ -9,3 +9,8 @@ package = false
 
 [tool.uv.workspace]
 members = ["packages/*"]
+
+# tools/ 아래 저장소 도구(catalog.py 등)의 린트·포맷 기준. 패키지는 각자의 pyproject를 따릅니다.
+[tool.ruff]
+line-length = 100
+target-version = "py311"

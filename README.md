@@ -34,6 +34,17 @@ PEP 723 인라인 스크립트에서도 같은 방식으로 씁니다(`uv run --
 
 저장소는 GitHub(공개, 위 주소)와 개인 Gitea에 함께 올립니다. 참조는 누구나 받을 수 있는 GitHub 주소를 씁니다.
 
+## 카탈로그
+
+공개 API 목록은 [`CATALOG.md`](CATALOG.md)(사람·Grep용)와 `catalog.json`(스크립트용)에 있습니다. 둘 다 소스에서 만드는 파일이라 직접 고치지 않습니다.
+
+```bash
+uv run python tools/catalog.py generate   # 공개 API를 바꾼 뒤
+uv run python tools/catalog.py check      # 최신인지 검사 (패키지 테스트 test_catalog_fresh.py가 부름)
+```
+
+검색어(`keywords`)와 사용처(`used-by`)는 패키지 `pyproject.toml`의 `[tool.libs-py]`에 적습니다. 태그를 붙일 때 wiki MCP `internal-libs` 도메인에도 동기화합니다([절차](docs/designs/2026-12-05-catalog-tool.md#7-wiki-동기화-절차-태그-때)).
+
 ## 승격 기준
 
-쓰는 프로젝트 2개 이상(외부 API 어댑터는 1개부터 가능), 도메인 의존 없음, 테스트와 커버리지, 시맨틱 버전과 CHANGELOG, 공개 API 문서.
+쓰는 프로젝트 2개 이상(외부 API 어댑터는 1개부터 가능), 도메인 의존 없음, 테스트와 커버리지, 시맨틱 버전과 CHANGELOG, 공개 API 문서(docstring 첫 줄이 카탈로그 설명이 됩니다), `[tool.libs-py]` 검색어, 카탈로그 최신성 테스트(`tests/test_catalog_fresh.py`).
