@@ -8,3 +8,15 @@
 | 허브·에이전트 연결 | `ccwatch-agent/src/client.rs`, `server-guardian/cli/llm-agent/agent_client.py`, `pam-cli` | Rust·Python·TS | 허브마다 1~2 | 어댑터 조사 A5 | 전역 라이브러리 아님 — 허브별 계약 |
 | wiki-mcp 수집 API 클라이언트 | `workflow_manager/src-tauri/src/netx.rs` | Rust | 1 | 어댑터 조사 A6 | 보류 |
 | 지리 데이터(VWorld·Overpass 등) | `drivetest-usd-mcp` | Python | 1 | 어댑터 조사 A7 | 보류 |
+
+## llm-adapters 개선 후보 (첫 사용처 피드백)
+
+첫 사용처 `skills_for_work`의 `exaone_review.py` 이전(2026-12-05)에서 나온 요구입니다. 다음 버전 설계 때 검토합니다.
+
+| 후보 | 근거 | 제안 |
+|---|---|---|
+| `Usage.reasoning_tokens` | 요약 줄의 추론 토큰을 출력 토큰으로 대신 적음 | `completion_tokens_details.reasoning_tokens`를 담는 칸 |
+| 연결 실패 재시도 선택 | `LLMConnectError`가 늘 `max_attempts`까지 재시도돼 연결 거절이 약 30초 뒤에 끝남 | `RetryPolicy(retry_on_connect: bool = True)` |
+| 재시도 알림 | 재시도 사실을 DEBUG 로그로만 알 수 있어 사용처가 로거에 핸들러를 담 | `on_retry` 콜백 또는 INFO 레벨 |
+| `ChatClient.model` 읽기 | 사용처가 모델 이름을 따로 들고 있어야 함 | 읽기 전용 속성 |
+| `from_provider(base_url=)` | `EXAONE_BASE_URL` 덮어쓰기에 `dataclasses.replace`가 필요 | 키워드 인자 |
