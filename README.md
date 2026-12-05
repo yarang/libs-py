@@ -18,8 +18,21 @@
 dependencies = ["llm-adapters"]
 
 [tool.uv.sources]
-llm-adapters = { git = "ssh://git@git-ssh.agentthread.dev/yarang/libs-py.git", tag = "llm-adapters-v0.1.0", subdirectory = "packages/llm-adapters" }
+llm-adapters = { git = "https://github.com/yarang/libs-py", tag = "llm-adapters-v0.1.0", subdirectory = "packages/llm-adapters" }
 ```
+
+PEP 723 인라인 스크립트에서도 같은 방식으로 씁니다(`uv run --script <파일>`로 실행).
+
+```python
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["llm-adapters"]
+# [tool.uv.sources]
+# llm-adapters = { git = "https://github.com/yarang/libs-py", tag = "llm-adapters-v0.1.0", subdirectory = "packages/llm-adapters" }
+# ///
+```
+
+저장소는 GitHub(공개, 위 주소)와 개인 Gitea에 함께 올립니다. 참조는 누구나 받을 수 있는 GitHub 주소를 씁니다.
 
 ## 승격 기준
 
