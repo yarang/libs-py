@@ -1,6 +1,6 @@
 # 카탈로그 생성 도구 v1 (설계)
 
-> 상태: 구현 완료 (2026-12-05). 알려진 사항: 다시 내보낸 이름만 있는 모듈은 `CATALOG.md`에 빈 python 코드 블록이 생김(다음 판에서 생략). 배경: [재사용 정보 찾기](../reuse-discovery.md)의 남은 작업 1·2.
+> 상태: 구현 완료 (2026-12-05). 알려진 사항(다음 판): ① 다시 내보낸 이름만 있는 모듈은 빈 python 코드 블록이 생김 → 생략. ② 노트 태그가 YAML 흐름 목록이라 `429`·`true`처럼 숫자·불리언으로 읽히는 값이 wiki 재인덱싱을 깸(첫 동기화에서 발견, 키워드를 `HTTP 429`로 바꿔 피함) → 태그를 늘 따옴표로 감싸거나 그런 값을 거부. ③ 클래스 docstring이 없는 이름(`RetryPolicy`, `RecordedRequest` 등)은 설명이 빔 → llm-adapters에 docstring 보강. 배경: [재사용 정보 찾기](../reuse-discovery.md)의 남은 작업 1·2.
 > 진행: 작업 종류 `feature`. 테스트(zai tester) → 구현(zai developer) → 검증·리뷰·카탈로그 생성·wiki 동기화(Claude).
 
 ## 1. 목적

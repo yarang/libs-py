@@ -5,7 +5,7 @@
 
 LLM 호출 어댑터: OpenAI 호환 chat, 재시도·SSE 전송 계층, provider 프리셋, 테스트용 가짜 전송 계층
 
-키워드: LLM 호출, llm client, OpenAI 호환, openai compatible, chat completions, 스트리밍, streaming, SSE, 재시도, retry, rate limit, 429, API 키, api key, EXAONE, Ollama, 가짜 전송, fake transport, httpx
+키워드: LLM 호출, llm client, OpenAI 호환, openai compatible, chat completions, 스트리밍, streaming, SSE, 재시도, retry, rate limit, HTTP 429, API 키, api key, EXAONE, Ollama, 가짜 전송, fake transport, httpx
 사용처: skills_for_work shared/skills/review-packet/scripts/exaone_review.py
 
 ```toml

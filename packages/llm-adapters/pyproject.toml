@@ -13,7 +13,7 @@ dev = ["pytest>=8", "pytest-cov>=5", "ruff>=0.6", "mypy>=1.11"]
 # 카탈로그(tools/catalog.py)가 읽는 검색어와 사용처. 값에 쉼표·대괄호·큰따옴표를 넣지 않습니다.
 keywords = [
   "LLM 호출", "llm client", "OpenAI 호환", "openai compatible", "chat completions",
-  "스트리밍", "streaming", "SSE", "재시도", "retry", "rate limit", "429",
+  "스트리밍", "streaming", "SSE", "재시도", "retry", "rate limit", "HTTP 429",
   "API 키", "api key", "EXAONE", "Ollama", "가짜 전송", "fake transport", "httpx",
 ]
 used-by = [
