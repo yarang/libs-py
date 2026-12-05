@@ -118,6 +118,18 @@
 - 지우기: `<디렉터리>`의 `*.md` 중 프론트매터에 `generated_by: libs-py/tools/catalog.py`가 있고 이번 결과에 없는 id의 파일만 지웁니다. 그 줄이 없는 파일(사람이 쓴 노트)은 건드리지 않습니다.
 - 백업 파일(`*.bak*`)은 읽지도 지우지도 않습니다.
 
+### 3-7. 보완 (2026-12-05, T1 테스터 지적 반영)
+
+- **시그니처 문자열은 `ast.unparse` 출력 그대로**입니다: 함수는 `f"{name}({ast.unparse(node.args)})"`에 반환 어노테이션이 있으면 `f" -> {ast.unparse(node.returns)}"`. 따라서 어노테이션 있는 기본값은 `b: str='x'`(공백 없음)입니다. `async def`도 같은 형식(접두사 없음).
+- 메서드 시그니처는 첫 인자(`self`·`cls`)를 **그대로 둡니다**(소스 그대로).
+- 기반 클래스가 없으면 `class Name`(괄호 없음). 기반 클래스는 `ast.unparse` 그대로 쉼표+공백으로 잇습니다.
+- 다시 내보낸 항목은 `{"name", "kind": "reexport", "reexport_of"}`만 담습니다(`signature`·`summary` 키 없음). 패키지 안에서 정의를 찾지 못하면 `reexport_of`는 import 문의 원래 모듈 경로(상대 import는 절대 경로로 풀어서)입니다. `"<외부>"` 글자는 쓰지 않습니다.
+- `methods`·`fields`: 클래스 항목에는 늘 있고(없으면 빈 목록), 클래스가 아니면 키가 없습니다. dataclass가 아니면 `fields`는 빈 목록입니다.
+- `--root`·`--today`는 하위 명령 뒤에 둡니다(`catalog.py generate --root X`).
+- `check`는 최신이 아닌 파일을 **각각 한 줄씩** stderr에 적습니다. 구문 오류 메시지도 stderr입니다.
+- `CATALOG.md`: 키워드 줄 `키워드: a, b`, 사용처 줄 `사용처: a, b`. 비었으면 `키워드:`·`사용처:`(뒤 공백 없음). 코드 블록의 줄은 JSON `signature` 문자열 그대로이고(`def` 접두·끝 `:` 없음), 클래스 아래 메서드·필드·property를 4칸 들여 씁니다.
+- 개요 노트의 `source_url`: `https://github.com/yarang/libs-py/tree/<tag>/packages/<name>`. 패키지 `__init__`의 공개 이름은 개요 노트 본문에 표로 넣습니다.
+
 ## 4. 최신성 검사(verify 연결)
 
 - 패키지 테스트에 `packages/llm-adapters/tests/test_catalog_fresh.py`를 둡니다: 저장소 루트(테스트 파일 기준 `parents[3]`)의 `tools/catalog.py check`를 `sys.executable`로 subprocess 실행해 종료 코드 0을 단언합니다. `tools/catalog.py`가 없으면(패키지만 따로 받은 경우) `pytest.skip`.
