@@ -193,6 +193,18 @@ class ChatClient:
     def __repr__(self) -> str: ...                   # base_url과 model만. api_key는 절대 포함하지 않음
 ```
 
+보완 (2026-12-05, R2 테스터의 계약 문제 지적 반영):
+
+- **요청:** `POST {base_url}/chat/completions`. `ChatClient`도 `base_url` 끝의 "/"를 없앤다. `api_key`가 빈 문자열이면 `Authorization` 헤더를 보내지 않는다(Ollama).
+- **고정 키:** 조립이 끝난 뒤 `model`·`messages`·`stream: true`·`stream_options.include_usage: true`를 다시 넣어, `extra_body`·`overrides`가 이 넷을 바꾸지 못하게 한다(REQ-2). 그 밖의 키는 조립 순서대로 뒤가 이긴다.
+- **도구 호출 조각:** OpenAI 표준 경로 `choices[].delta.tool_calls[].{index, id, function.name, function.arguments}`.
+- **clock 호출 시점:** 정확히 세 번 — 요청 보내기 직전, 첫 content·reasoning 조각을 받았을 때, 스트림이 끝났을 때. 재시도하면 마지막 시도 기준으로 다시 잰다. content·reasoning 조각이 없으면(도구 호출만 있어도) `ttft_s`는 None.
+- **스트림 종료 판정:** `[DONE]`을 받았거나 `finish_reason`이 하나라도 왔으면 정상 종료. 둘 다 없이 끝나면 `StreamProtocolError`.
+- **타임아웃:** 연결 타임아웃은 `LLMConnectError`로 재시도한다. 읽기 타임아웃(`httpx.ReadTimeout`)은 `LLMTimeoutError`로 올리고 **재시도하지 않는다**(긴 추론 응답에서 대기 시간이 배로 늘어나므로).
+- **키 마스킹:** `HTTPStatusError.detail`에 서버가 api_key를 되돌려 보낸 경우, 그 문자열을 `***`로 바꾼 뒤 자른다(AC-11 확장).
+- **`from_provider`의 `extra_body`:** 인자로 주면 `spec.extra_body` 위에 병합한다(같은 키는 인자가 이긴다).
+- **주입하지 않은 클라이언트 종료(AC-17 후반):** 공개 API로 관찰할 수 없어 테스트하지 않고 리뷰로 확인한다.
+
 요청 본문 조립 순서: `{"model", "messages", "stream": true, "stream_options": {"include_usage": true}}` → `extra_body` → `max_tokens`·`temperature`(None이 아니면) → `tools`·`tool_choice`(tools가 있으면) → `overrides`. 요청 URL은 `{base_url}/chat/completions`, 헤더는 `Authorization: Bearer <api_key>`, `Content-Type: application/json`.
 
 ### 4-5. `testing`
