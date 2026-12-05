@@ -45,6 +45,12 @@ uv run python tools/catalog.py check      # 최신인지 검사 (패키지 테�
 
 검색어(`keywords`)와 사용처(`used-by`)는 패키지 `pyproject.toml`의 `[tool.libs-py]`에 적습니다. 태그를 붙일 때 wiki MCP `internal-libs` 도메인에도 동기화합니다([절차](docs/designs/2026-12-05-catalog-tool.md#7-wiki-동기화-절차-태그-때)).
 
+## 버전 규칙
+
+- 0.x 동안은 minor(0.1 → 0.2)에서 호환성이 깨질 수 있습니다. 깨지는 변경은 패키지 CHANGELOG의 「깨지는 변경」 절에 적습니다. 1.0은 쓰는 곳이 2개 이상이고 API가 한 번 이상 안정된 뒤에 붙입니다.
+- 쓰는 쪽이 태그를 직접 올립니다(자동 갱신 없음). 깨지는 변경을 낼 때는 카탈로그의 사용처(`used-by`)를 보고 사용처를 고치는 작업을 함께 계획합니다.
+- TypeScript·Rust 공용 라이브러리는 첫 승격 후보가 생길 때 같은 구조의 `libs-ts`·`libs-rs` 저장소로 만듭니다.
+
 ## 승격 기준
 
 쓰는 프로젝트 2개 이상(외부 API 어댑터는 1개부터 가능), 도메인 의존 없음, 테스트와 커버리지, 시맨틱 버전과 CHANGELOG, 공개 API 문서(docstring 첫 줄이 카탈로그 설명이 됩니다), `[tool.libs-py]` 검색어, 카탈로그 최신성 테스트(`tests/test_catalog_fresh.py`).
