@@ -68,6 +68,14 @@ class RetryExhaustedError(LLMError):
     last_error: LLMError
 ```
 
+생성자 (2026-12-05 보완, R1 테스터의 계약 문제 지적 반영):
+
+```python
+HTTPStatusError(message: str, *, status: int, detail: str)        # detail은 생성자에서 앞 500자로 자른다. 하위 예외도 같음
+RetryExhaustedError(message: str, *, attempts: int, last_error: LLMError)
+# 나머지 예외는 Exception과 같은 생성자(message 하나)
+```
+
 ### 4-2. `transport`
 
 ```python
@@ -81,6 +89,8 @@ class RetryPolicy:
     def delay_for(self, attempt: int, retry_after: str | None) -> float: ...
     # attempt는 1부터. retry_after가 숫자(초)면 그 값, 아니면(없음·HTTP-date·잘못된 값)
     # base_delay_s * 2 ** (attempt - 1). 결과는 [0, max_delay_s]로 자른다.
+    # 보완: 숫자 Retry-After에도 상한을 적용한다(서버가 큰 값을 줘도 max_delay_s까지만 기다림).
+    # "2.5" 같은 소수 초도 숫자로 본다. 음수는 0으로 자른다.
 
 def iter_sse_data(lines: Iterable[str]) -> Iterator[str]: ...
 # "data:" 줄의 내용(앞뒤 공백 제거)을 차례로 낸다. 빈 data, 주석(":"로 시작), 다른 필드 줄은 건너뛴다.
@@ -93,14 +103,14 @@ def iter_sse_data(lines: Iterable[str]) -> Iterator[str]: ...
 @dataclass(frozen=True, slots=True)
 class ProviderSpec:
     name: str
-    base_url: str                                    # 끝의 "/"는 없앤 형태로 저장
+    base_url: str                                    # 끝의 "/"는 생성 시(__post_init__) 없앤다. "https://x/v1/" → "https://x/v1"
     key_env: str                                     # 키를 담는 환경변수 "이름"
     default_model: str | None = None
     extra_body: Mapping[str, Any] = field(default_factory=dict)  # 요청 본문에 늘 넣을 값
 
-EXAONE: ProviderSpec   # base_url="https://api.exaone.ai/v1", key_env="EXAONE_API_KEY", default_model="k-exaone_v2.5"
-OPENAI: ProviderSpec   # base_url="https://api.openai.com/v1", key_env="OPENAI_API_KEY"
-OLLAMA: ProviderSpec   # base_url="http://localhost:11434/v1", key_env="OLLAMA_API_KEY" (키 없으면 빈 문자열 허용, §4-3 아래)
+EXAONE: ProviderSpec   # name="exaone", base_url="https://api.exaone.ai/v1", key_env="EXAONE_API_KEY", default_model="k-exaone_v2.5"
+OPENAI: ProviderSpec   # name="openai", base_url="https://api.openai.com/v1", key_env="OPENAI_API_KEY", default_model=None
+OLLAMA: ProviderSpec   # name="ollama", default_model=None, base_url="http://localhost:11434/v1", key_env="OLLAMA_API_KEY" (키 없으면 빈 문자열 허용, §4-3 아래)
 # DGX·vLLM·Spark처럼 주소가 환경마다 다른 것은 프리셋을 두지 않고 ProviderSpec을 직접 만든다.
 # Z.ai는 지금 Anthropic 호환 경로만 확인되어 v0.4에서 추가한다.
 
@@ -115,6 +125,8 @@ def resolve_api_key(
 # 2) env_file이 있으면 "KEY=값" 또는 "export KEY=값" 형식에서 spec.key_env 줄 하나만 쓴다.
 #    다른 줄의 값은 저장하거나 돌려주지 않는다. 값 양끝의 따옴표(' 또는 ")는 벗긴다.
 # 3) 없으면 allow_empty=True일 때 "", 아니면 MissingCredentialError(메시지에 spec.key_env 이름만).
+# 보완: env_file이 존재하지 않으면 읽지 않고 3)으로 간다(OSError를 올리지 않음).
+#       해당 줄의 값이 비었으면("KEY=") 없는 것으로 본다. 같은 키가 여러 줄이면 첫 줄.
 # environ을 인자로 받는 이유: os.environ 직접 접근을 막아 테스트에서 교체할 수 있게(의존성 주입).
 ```
 
@@ -191,18 +203,18 @@ class RecordedRequest:
     method: str
     url: str
     headers: Mapping[str, str]
-    json: Any
+    json: Any                                        # 본문이 없거나 JSON이 아니면 None
 
 class FakeTransport:
     """httpx.MockTransport를 감싸, 미리 정한 응답·예외를 차례로 돌려주고 요청을 기록한다."""
     def __init__(self, script: Sequence[httpx.Response | Exception]) -> None: ...
     requests: list[RecordedRequest]
     def client(self) -> httpx.Client: ...            # 이 전송 계층을 쓰는 httpx.Client
-    # script를 다 쓰면 AssertionError (예상보다 많이 호출됨)
+    # script를 다 쓰면 AssertionError (예상보다 많이 호출됨). 그 요청도 requests에 기록한 뒤 올린다.
 
 def sse_response(chunks: Sequence[Mapping[str, Any] | str], *, status: int = 200, done: bool = True,
                  headers: Mapping[str, str] | None = None) -> httpx.Response: ...
-# 각 chunk를 "data: <json>\n\n"으로(문자열이면 그대로) 이어 붙인 text/event-stream 응답. done이면 끝에 "data: [DONE]".
+# 각 chunk를 "data: <json>\n\n"(json.dumps 기본 separators, ensure_ascii=False)으로(문자열이면 그대로) 이어 붙인 text/event-stream 응답. done이면 끝에 "data: [DONE]".
 
 def error_response(status: int, body: str = "", *, headers: Mapping[str, str] | None = None) -> httpx.Response: ...
 ```
