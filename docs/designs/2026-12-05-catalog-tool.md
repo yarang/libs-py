@@ -130,6 +130,15 @@
 - `CATALOG.md`: 키워드 줄 `키워드: a, b`, 사용처 줄 `사용처: a, b`. 비었으면 `키워드:`·`사용처:`(뒤 공백 없음). 코드 블록의 줄은 JSON `signature` 문자열 그대로이고(`def` 접두·끝 `:` 없음), 클래스 아래 메서드·필드·property를 4칸 들여 씁니다.
 - 개요 노트의 `source_url`: `https://github.com/yarang/libs-py/tree/<tag>/packages/<name>`. 패키지 `__init__`의 공개 이름은 개요 노트 본문에 표로 넣습니다.
 
+### 3-8. 보완 (2026-12-05, T2 구현 뒤)
+
+- 결과 id와 같은 이름의 기존 노트에 `generated_by`가 없으면(사람이 쓴 노트) 덮어쓰지 않고 stderr에 경고하며 집계에서 뺀다.
+- 소스 루트가 없거나 `pyproject.toml`을 읽을 수 없으면 종료 코드 2. `[project]`의 `name`·`version`은 필수, `description`은 없으면 빈 문자열.
+- `__all__`에 있지만 정의도 import도 아닌 이름은 건너뛴다. 연쇄 다시 내보내기는 첫 import 경로까지만 적는다.
+- **잘린 노트 id가 다른 노트 id와 겹치면** 종료 코드 2와 `노트 id 충돌: <id>`(stderr).
+- **keywords·used-by 값에 `,` `[` `]` `"` 줄바꿈이 있으면** 종료 코드 2와 `<패키지>: 쓸 수 없는 문자가 든 값: <값>`(노트 태그의 흐름 목록이 깨지기 때문).
+- 구조: 진입점은 `tools/catalog.py`(명령·인자). 구현은 같은 디렉터리의 비공개 내부 모듈(`tools/_catalog_*.py`)로 나눈다. 진입점은 자기 디렉터리를 `sys.path` 앞에 명시적으로 넣어 `python -I`로 실행해도 형제 모듈을 찾는다. 파일마다 800줄 이하.
+
 ## 4. 최신성 검사(verify 연결)
 
 - 패키지 테스트에 `packages/llm-adapters/tests/test_catalog_fresh.py`를 둡니다: 저장소 루트(테스트 파일 기준 `parents[3]`)의 `tools/catalog.py check`를 `sys.executable`로 subprocess 실행해 종료 코드 0을 단언합니다. `tools/catalog.py`가 없으면(패키지만 따로 받은 경우) `pytest.skip`.
@@ -162,7 +171,7 @@
 | 행 | 범위 | 실행자 | 쓰는 곳 |
 |---|---|---|---|
 | T1 | 인수 테스트 + 최신성 테스트 | zai tester | `tools/tests/test_catalog.py`, `packages/llm-adapters/tests/test_catalog_fresh.py` |
-| T2 | 도구 구현 | zai developer | `tools/catalog.py` (필요하면 `tools/__init__.py` 없이 단일 파일) |
+| T2 | 도구 구현 | zai developer | `tools/catalog.py` + `tools/_catalog_*.py` (§3-8 구조) |
 | T3 | `[tool.libs-py]` 값, `generate`, README·reuse-discovery 갱신, wiki 동기화, researcher 검색 순서 | Claude | `packages/llm-adapters/pyproject.toml`, `CATALOG.md`, `catalog.json`, 문서, wiki 저장소, skills_for_work |
 
 ## 7. wiki 동기화 절차 (태그 때)
