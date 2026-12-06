@@ -41,15 +41,20 @@ def names_table(names: Iterable[PublicName]) -> list[str]:
 
 
 def signatures_block(names: Iterable[PublicName]) -> list[str]:
-    """python 코드 블록(JSON `signature` 그대로). 클래스 멤버는 4칸 들여 쓰고 reexport는 뺀다."""
-    lines = ["```python"]
+    """표 뒤에 오는 시그니처 python 코드 블록(JSON `signature` 그대로)과 그 앞의 빈 줄.
+
+    클래스 멤버는 4칸 들여 쓰고 reexport는 뺀다. 넣을 이름이 하나도 없으면(다시 내보내기만이거나
+    이름이 없을 때) 빈 목록을 돌려준다. 블록 앞의 빈 줄도 함께 빠져 빈 줄이 두 줄 남지 않는다.
+    """
+    lines: list[str] = []
     for entry in names:
         if entry.kind == "reexport":
             continue
         lines.append(entry.signature)
         lines.extend(f"    {member}" for member in (*entry.methods, *entry.fields))
-    lines.append("```")
-    return lines
+    if not lines:
+        return []
+    return ["", "```python", *lines, "```"]
 
 
 def package_lines(package: Package, install_heading: str = "") -> list[str]:
@@ -91,7 +96,7 @@ def _package_markdown(package: Package) -> list[str]:
 
 
 def _module_markdown(module: Module) -> list[str]:
-    """모듈 절: 머리말·요약·표, 그 아래 시그니처 코드 블록 하나."""
+    """모듈 절: 머리말·요약·표, 그 아래 시그니처 코드 블록(넣을 이름이 없으면 없음)."""
     return [
         "",
         f"### {module.module}",
@@ -99,6 +104,5 @@ def _module_markdown(module: Module) -> list[str]:
         module.summary,
         "",
         *names_table(module.names),
-        "",
         *signatures_block(module.names),
     ]

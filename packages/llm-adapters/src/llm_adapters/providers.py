@@ -18,6 +18,14 @@ _QUOTES = "\"'"
 
 @dataclass(frozen=True, slots=True)
 class ProviderSpec:
+    """ChatClient.from_provider가 읽는 provider 접속 정보.
+
+    name은 provider 이름이고 key_env는 API 키를 담는 환경변수 이름이다. base_url 끝의
+    "/"는 생성 시 없앤다. default_model은 from_provider에 model을 넘기지 않았을 때 쓰는
+    모델이며, 이것도 없으면 from_provider가 ValueError를 올린다. extra_body는 from_provider가
+    그 provider로 보내는 요청 본문에 기본으로 넣는 값이다.
+    """
+
     name: str
     base_url: str
     key_env: str  # 키를 담는 환경변수 "이름"

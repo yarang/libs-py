@@ -37,10 +37,19 @@ CLIENT_MEMBERS = [
     "parse(raw: str | None=None) -> bytes",
 ]
 POINT_FIELDS = ["x: int", "y: int=0", "label: str | None=None"]
-DEMO_MODULES = ["demo_pkg", "demo_pkg.api", "demo_pkg.sub", "demo_pkg.sub.deep_helper"]
+# 다시 내보내기만 하는 모듈(`demo_pkg.facade`)과 이름이 아예 없는 모듈(`demo_pkg.sub`)은
+# 시그니처 코드 블록에 넣을 이름이 없다.
+DEMO_MODULES = [
+    "demo_pkg",
+    "demo_pkg.api",
+    "demo_pkg.facade",
+    "demo_pkg.sub",
+    "demo_pkg.sub.deep_helper",
+]
 NOTE_IDS = {
     "libs-py-demo-pkg",
     "libs-py-demo-pkg-api",
+    "libs-py-demo-pkg-facade",
     "libs-py-demo-pkg-sub",
     "libs-py-demo-pkg-sub-deep-helper",
     "libs-py-zz-pkg",
@@ -148,6 +157,15 @@ def deep_helper():
 
 
 __all__ = ("deep_helper",)
+'''
+
+# `__all__`이 import한 이름만 가리킨다: 공개 이름은 모두 `reexport`라 코드 블록에 넣을 게 없다.
+FACADE_SOURCE = '''\
+"""다른 모듈의 이름을 다시 내보내기만 하는 모듈."""
+
+from demo_pkg.api import Client, helper
+
+__all__ = ["helper", "Client"]
 '''
 
 STALE_NOTE = f"""\
@@ -296,7 +314,8 @@ def run_wiki(root: Path, directory: Path, today: str = TODAY) -> subprocess.Comp
 def fake_repo(tmp_path: Path) -> Path:
     """가짜 저장소 `tmp_path/repo`.
 
-    demo-pkg: 메타데이터, `__all__`이 있는 루트, 공개 API 모듈, 비공개 모듈·하위 패키지.
+    demo-pkg: 메타데이터, `__all__`이 있는 루트(다시 내보내기만), 공개 API 모듈, 다시 내보내기만 하는
+    모듈, 이름이 없는 하위 패키지, 비공개 모듈·하위 패키지.
     zz-pkg: `[tool.libs-py]`·hatch 설정이 없는 패키지(이름순에서 뒤).
     """
     root = tmp_path / "repo"
@@ -305,6 +324,7 @@ def fake_repo(tmp_path: Path) -> Path:
     write(demo / "pyproject.toml", DEMO_PYPROJECT)
     write(src / "__init__.py", DEMO_INIT)
     write(src / "api.py", API_SOURCE)
+    write(src / "facade.py", FACADE_SOURCE)
     write(src / "_hidden.py", '"""비공개 모듈."""\n\nPUBLIC_BUT_HIDDEN = 1\n')
     write(src / "_inner" / "mod.py", "ALSO_HIDDEN = 2\n")
     write(src / "sub" / "__init__.py", '"""하위 패키지."""\n')
@@ -529,14 +549,44 @@ def test_c8_keywords_and_used_by_reach_json_and_markdown(generated: Path) -> Non
 
 
 def test_c8_keywords_reach_wiki_note_tags(generated: Path, tmp_path: Path) -> None:
-    """C-8: 노트 태그에 keywords가 들어가고 없으면 패키지 이름까지만 남는다."""
+    """C-8: 노트 태그에 keywords가 들어가고 없으면 패키지 이름까지만 남는다. 태그는 늘 큰따옴표로 감싼다."""
     notes = tmp_path / "notes"
     result = run_wiki(generated, notes)
     assert result.returncode == 0, result.stderr
-    tags = "[internal-libs, libs-py, demo-pkg, 재시도, retry]"
+    tags = '["internal-libs", "libs-py", "demo-pkg", "재시도", "retry"]'
     assert frontmatter(notes / "libs-py-demo-pkg.md")["tags"] == tags
     assert frontmatter(notes / "libs-py-demo-pkg-api.md")["tags"] == tags
-    assert frontmatter(notes / "libs-py-zz-pkg.md")["tags"] == "[internal-libs, libs-py, zz-pkg]"
+    assert (
+        frontmatter(notes / "libs-py-zz-pkg.md")["tags"] == '["internal-libs", "libs-py", "zz-pkg"]'
+    )
+
+
+@pytest.mark.parametrize(
+    ("keywords_toml", "expected"),
+    [
+        ('keywords = ["429", "true"]', ["429", "true"]),  # YAML이 숫자·불리언으로 읽을 수 있는 값
+        ("keywords = ['a\\b']", ["a\\b"]),  # TAG_UNSAFE가 막지 않는 역슬래시
+    ],
+    ids=["number-and-boolean-words", "backslash"],
+)
+def test_wiki_tags_are_quoted_so_yaml_keeps_them_as_strings(
+    fake_repo: Path, tmp_path: Path, keywords_toml: str, expected: list[str]
+) -> None:
+    """계약 2: 모든 태그를 큰따옴표로 감싸 `429`·`true`가 숫자·불리언으로, `a\\b`가 이스케이프로 읽히지 않게 한다.
+
+    프론트매터를 표준 라이브러리만으로 읽는다: 태그 줄의 `[...]`을 `json.loads`한다(YAML
+    큰따옴표 문자열은 JSON 문자열과 호환). 모든 태그가 str이어야 한다.
+    """
+    original = 'keywords = ["재시도", "retry"]'
+    pyproject = fake_repo / "packages" / "demo-pkg" / "pyproject.toml"
+    write(pyproject, DEMO_PYPROJECT.replace(original, keywords_toml))
+    notes = tmp_path / "notes"
+    result = run_wiki(fake_repo, notes)
+    assert result.returncode == 0, result.stderr
+    for note_id in ("libs-py-demo-pkg", "libs-py-demo-pkg-api"):
+        tags: Any = json.loads(frontmatter(notes / f"{note_id}.md")["tags"])
+        assert tags == ["internal-libs", "libs-py", "demo-pkg", *expected]
+        assert all(isinstance(tag, str) for tag in tags)
 
 
 def test_c9_catalog_json_has_no_date_or_absolute_path(generated: Path) -> None:
@@ -592,15 +642,31 @@ def test_catalog_md_has_contract_layout(generated: Path) -> None:
 
 
 def test_catalog_md_lists_reexports_in_table_but_not_in_code(generated: Path) -> None:
-    """§3-5: 다시 내보낸 이름은 표에 `→ <reexport_of>`로 적고 코드 블록에는 넣지 않는다."""
+    """§3-5: 다시 내보낸 이름은 표에 `→ <reexport_of>`로 적고 코드 블록에는 넣지 않는다.
+
+    루트 모듈은 다시 내보낸 이름만 있으므로 코드 블록에 넣을 이름이 없고, 블록 자체를 생략한다.
+    """
     markdown = (generated / "CATALOG.md").read_text(encoding="utf-8")
     root = module_section(markdown, "demo_pkg")
     assert "→ demo_pkg.api" in root
     assert "→ demo_pkg.sub.deep_helper" in root
-    code = code_block(root)
-    assert "(a: int" not in code
-    assert "class Client" not in code
-    assert "deep_helper()" not in code
+    assert "```python" not in root
+
+
+def test_catalog_md_omits_code_block_when_nothing_goes_in_it(generated: Path) -> None:
+    """계약 1: 코드 블록에 넣을 이름이 없는 모듈(다시 내보내기만·이름 없음)은 블록을 통째로 생략한다.
+
+    블록 앞의 빈 줄도 함께 빠져 빈 줄이 두 줄 연속 남지 않는다. 표는 그대로다.
+    """
+    markdown = (generated / "CATALOG.md").read_text(encoding="utf-8")
+    facade = module_section(markdown, "demo_pkg.facade")
+    assert "| helper | reexport | → demo_pkg.api |" in facade
+    assert "```python" not in facade
+    empty = module_section(markdown, "demo_pkg.sub")
+    assert "| 이름 | 종류 | 설명 |" in empty
+    assert "```python" not in empty
+    assert "```python\n```" not in markdown
+    assert "\n\n\n" not in markdown
 
 
 # ---------- C-10·C-11·C-13: wiki 노트 ----------
@@ -611,7 +677,7 @@ def test_c10_wiki_first_run_counts_all_notes_as_new(generated: Path, tmp_path: P
     notes = tmp_path / "notes"
     result = run_wiki(generated, notes)
     assert result.returncode == 0, result.stderr
-    assert result.stdout.strip() == "wiki: 새로 5, 바뀜 0, 그대로 0, 지움 0"
+    assert result.stdout.strip() == "wiki: 새로 6, 바뀜 0, 그대로 0, 지움 0"
     assert note_ids(notes) == NOTE_IDS
     for note_id in NOTE_IDS:
         fm = frontmatter(notes / f"{note_id}.md")
@@ -632,8 +698,8 @@ def test_c10_wiki_unchanged_content_keeps_file_even_when_only_date_differs(
     before = snapshot(notes)
     same_day = run_wiki(generated, notes)
     other_day = run_wiki(generated, notes, today="2026-02-02")
-    assert same_day.stdout.strip() == "wiki: 새로 0, 바뀜 0, 그대로 5, 지움 0"
-    assert other_day.stdout.strip() == "wiki: 새로 0, 바뀜 0, 그대로 5, 지움 0"
+    assert same_day.stdout.strip() == "wiki: 새로 0, 바뀜 0, 그대로 6, 지움 0"
+    assert other_day.stdout.strip() == "wiki: 새로 0, 바뀜 0, 그대로 6, 지움 0"
     assert snapshot(notes) == before
     assert {path.stat().st_mtime_ns for path in notes.iterdir()} == {OLD_MTIME_NS}
     assert frontmatter(notes / "libs-py-demo-pkg.md")["last_updated"] == f'"{TODAY}"'
@@ -651,7 +717,7 @@ def test_c10_wiki_changed_note_counts_as_changed_and_keeps_created_at(
     )
     write(api, changed)
     result = run_wiki(generated, notes, today="2026-03-03")
-    assert result.stdout.strip() == "wiki: 새로 0, 바뀜 1, 그대로 4, 지움 0"
+    assert result.stdout.strip() == "wiki: 새로 0, 바뀜 1, 그대로 5, 지움 0"
     api_note = notes / "libs-py-demo-pkg-api.md"
     assert "요약이 바뀌었다." in api_note.read_text(encoding="utf-8")
     assert frontmatter(api_note)["created_at"] == f'"{TODAY}"'
@@ -667,7 +733,7 @@ def test_c10_wiki_deletes_stale_note_and_counts_it(generated: Path, tmp_path: Pa
     assert run_wiki(generated, notes).returncode == 0
     write(notes / "libs-py-old-thing.md", STALE_NOTE)
     result = run_wiki(generated, notes)
-    assert result.stdout.strip() == "wiki: 새로 0, 바뀜 0, 그대로 5, 지움 1"
+    assert result.stdout.strip() == "wiki: 새로 0, 바뀜 0, 그대로 6, 지움 1"
     assert not (notes / "libs-py-old-thing.md").exists()
     assert note_ids(notes) == NOTE_IDS
 
@@ -687,7 +753,7 @@ def test_c11_wiki_leaves_human_notes_and_backups_alone(generated: Path, tmp_path
         freeze_mtime(path)
     result = run_wiki(generated, notes)
     assert result.returncode == 0, result.stderr
-    assert result.stdout.strip() == "wiki: 새로 5, 바뀜 0, 그대로 0, 지움 0"
+    assert result.stdout.strip() == "wiki: 새로 6, 바뀜 0, 그대로 0, 지움 0"
     for path, content in keep:
         assert path.read_text(encoding="utf-8") == content
         assert path.stat().st_mtime_ns == OLD_MTIME_NS
@@ -742,7 +808,7 @@ def test_wiki_notes_carry_contract_frontmatter_and_body(generated: Path, tmp_pat
     assert overview["source_url"] == f'"{REPOSITORY}/tree/demo-pkg-v1.2.3/packages/demo-pkg"'
     overview_body = (notes / "libs-py-demo-pkg.md").read_text(encoding="utf-8")
     assert DEMO_INSTALL in overview_body
-    for module_note in ("api", "sub", "sub-deep-helper"):
+    for module_note in ("api", "facade", "sub", "sub-deep-helper"):
         assert f"[[libs-py-demo-pkg-{module_note}]]" in overview_body
     api = frontmatter(notes / "libs-py-demo-pkg-api.md")
     assert api["title"] == '"demo-pkg · demo_pkg.api"'
@@ -760,6 +826,31 @@ def test_wiki_notes_carry_contract_frontmatter_and_body(generated: Path, tmp_pat
     assert "[[libs-py-demo-pkg]]" in api_body.split("## 관련 노트", 1)[1]
     # 패키지 `__init__`은 개요에 합치므로 모듈이 없는 zz-pkg 개요에는 모듈 링크가 없다.
     assert "[[libs-py-" not in (notes / "libs-py-zz-pkg.md").read_text(encoding="utf-8")
+
+
+def test_wiki_module_note_omits_signature_block_when_nothing_goes_in_it(
+    generated: Path, tmp_path: Path
+) -> None:
+    """계약 1: wiki 모듈 노트도 같다. 다시 내보낸 이름만 있는 모듈은 import 줄 예만 남고 시그니처 블록은 없다.
+
+    이름이 아예 없는 모듈은 python 블록이 하나도 없고, 이름이 있는 모듈은 import 줄 예와 시그니처
+    블록 두 개다. 어느 노트에도 빈 블록이나 빈 줄 두 줄이 없다.
+    """
+    notes = tmp_path / "notes"
+    assert run_wiki(generated, notes).returncode == 0
+    facade = (notes / "libs-py-demo-pkg-facade.md").read_text(encoding="utf-8")
+    assert facade.count("```python") == 1
+    assert "```python\nfrom demo_pkg.facade import helper, Client\n```\n" in facade
+    assert "| helper | reexport | → demo_pkg.api |" in facade
+    sub = (notes / "libs-py-demo-pkg-sub.md").read_text(encoding="utf-8")
+    assert "| 이름 | 종류 | 설명 |" in sub
+    assert "```python" not in sub
+    api = (notes / "libs-py-demo-pkg-api.md").read_text(encoding="utf-8")
+    assert api.count("```python") == 2
+    for path in notes.glob("*.md"):
+        text = path.read_text(encoding="utf-8")
+        assert "```python\n```" not in text, path.name
+        assert "\n\n\n" not in text, path.name
 
 
 def test_wiki_returns_two_when_directory_is_missing(generated: Path) -> None:

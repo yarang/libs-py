@@ -4,7 +4,7 @@
   "packages": [
     {
       "name": "llm-adapters",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "import": "llm_adapters",
       "description": "LLM 호출 어댑터: OpenAI 호환 chat, 재시도·SSE 전송 계층, provider 프리셋, 테스트용 가짜 전송 계층",
       "keywords": [
@@ -31,8 +31,8 @@
       "used_by": [
         "skills_for_work shared/skills/review-packet/scripts/exaone_review.py"
       ],
-      "tag": "llm-adapters-v0.1.0",
-      "install": "llm-adapters = { git = \"https://github.com/yarang/libs-py\", tag = \"llm-adapters-v0.1.0\", subdirectory = \"packages/llm-adapters\" }",
+      "tag": "llm-adapters-v0.1.1",
+      "install": "llm-adapters = { git = \"https://github.com/yarang/libs-py\", tag = \"llm-adapters-v0.1.1\", subdirectory = \"packages/llm-adapters\" }",
       "modules": [
         {
           "module": "llm_adapters",
@@ -197,7 +197,7 @@
               "name": "ToolCall",
               "kind": "class",
               "signature": "class ToolCall",
-              "summary": "",
+              "summary": "ChatResult.tool_calls에 들어가는 도구 호출 하나.",
               "methods": [],
               "fields": [
                 "id: str",
@@ -209,7 +209,7 @@
               "name": "Usage",
               "kind": "class",
               "signature": "class Usage",
-              "summary": "",
+              "summary": "ChatResult.usage에 들어가는 토큰 사용량 집계.",
               "methods": [],
               "fields": [
                 "prompt_tokens: int | None=None",
@@ -221,7 +221,7 @@
               "name": "ChatResult",
               "kind": "class",
               "signature": "class ChatResult",
-              "summary": "",
+              "summary": "한 번의 chat 요청에 대한 스트림 응답을 모은 결과.",
               "methods": [],
               "fields": [
                 "content: str",
@@ -341,7 +341,7 @@
               "name": "ProviderSpec",
               "kind": "class",
               "signature": "class ProviderSpec",
-              "summary": "",
+              "summary": "ChatClient.from_provider가 읽는 provider 접속 정보.",
               "methods": [],
               "fields": [
                 "name: str",
@@ -386,7 +386,7 @@
               "name": "RecordedRequest",
               "kind": "class",
               "signature": "class RecordedRequest",
-              "summary": "",
+              "summary": "FakeTransport가 받은 요청 하나의 기록.",
               "methods": [],
               "fields": [
                 "method: str",
@@ -429,7 +429,7 @@
               "name": "RetryPolicy",
               "kind": "class",
               "signature": "class RetryPolicy",
-              "summary": "",
+              "summary": "ChatClient의 재시도 횟수·대기 시간·재시도할 상태 코드를 정한 정책.",
               "methods": [
                 "delay_for(self, attempt: int, retry_after: str | None) -> float"
               ],

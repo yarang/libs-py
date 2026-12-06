@@ -4,6 +4,7 @@
 이번 결과에 맞춘다. 날짜 줄만 다른 노트는 다시 쓰지 않고, 사람이 쓴 노트는 건드리지 않는다.
 """
 
+import json
 import re
 import sys
 from dataclasses import dataclass
@@ -45,13 +46,19 @@ class WikiNote:
     body: str
 
     def render(self, created_at: str, last_updated: str) -> str:
-        """프론트매터(§3-6 형식)와 본문을 합친 파일 내용."""
+        """프론트매터(§3-6 형식)와 본문을 합친 파일 내용.
+
+        태그는 하나하나 큰따옴표로 감싼다. 그래야 wiki 서버(YAML)가 `429`·`true`를 숫자·불리언으로
+        읽지 않는다. `TAG_UNSAFE`가 막지 않는 역슬래시도 `json.dumps`가 이스케이프하는데, JSON
+        문자열은 YAML 큰따옴표 문자열과 호환되고 한글은 그대로 둔다.
+        """
+        tags = ", ".join(json.dumps(tag, ensure_ascii=False) for tag in self.tags)
         head = [
             "---",
             f"id: {self.note_id}",
             f'title: "{self.title}"',
             f'source_url: "{self.source_url}"',
-            f"tags: [{', '.join(self.tags)}]",
+            f"tags: [{tags}]",
             f'created_at: "{created_at}"',
             f'last_updated: "{last_updated}"',
             _GENERATED_LINE,
@@ -139,7 +146,6 @@ def _module_note(package: Package, module: Module) -> WikiNote:
         body += ["```python", f"from {module.module} import {imported}", "```", ""]
     body += [
         *names_table(module.names),
-        "",
         *signatures_block(module.names),
         "",
         "## 관련 노트",

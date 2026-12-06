@@ -55,6 +55,12 @@ _STREAM_END_MARK = "\x00llm_adapters-stream-end"
 
 @dataclass(frozen=True, slots=True)
 class ToolCall:
+    """ChatResult.tool_calls에 들어가는 도구 호출 하나.
+
+    id·name은 같은 index의 조각 중 처음 나온 값이고, 조각에 없으면 ""다.
+    arguments는 조각을 도착 순서대로 이어 붙인 문자열로 JSON이 아니어도 파싱하지 않는다.
+    """
+
     id: str
     name: str
     arguments: str  # 스트림 조각을 이어 붙인 JSON 문자열 (파싱하지 않음)
@@ -62,6 +68,13 @@ class ToolCall:
 
 @dataclass(frozen=True, slots=True)
 class Usage:
+    """ChatResult.usage에 들어가는 토큰 사용량 집계.
+
+    각 값은 토큰 수다. 스트림에 usage 청크가 없거나 청크에 해당 집계가 없으면 None이고,
+    정수가 아닌 값도 None으로 둔다. usage 청크가 여러 번 오면 마지막 청크의 값 전체로
+    바뀌고 이전 청크와 합치지 않는다.
+    """
+
     prompt_tokens: int | None = None
     completion_tokens: int | None = None
     total_tokens: int | None = None
@@ -69,6 +82,15 @@ class Usage:
 
 @dataclass(frozen=True, slots=True)
 class ChatResult:
+    """한 번의 chat 요청에 대한 스트림 응답을 모은 결과.
+
+    content·reasoning은 조각을 스트림 순서대로 이어 붙인 문자열이고 tool_calls는 index 순서인
+    튜플이다. finish_reason과 model은 마지막으로 받은 청크 값이며 없으면 None이고, usage는
+    마지막 usage 청크의 집계다. ttft_s와 elapsed_s는 주입된 clock으로 잰 시간(초)이다.
+    ttft_s는 요청 시작부터 첫 content·reasoning 조각까지이고 그런 조각이 없으면 None이며,
+    elapsed_s는 요청 시작부터 스트림을 다 읽을 때까지다.
+    """
+
     content: str
     reasoning: str  # delta.reasoning_content, 없으면 delta.reasoning
     tool_calls: tuple[ToolCall, ...]

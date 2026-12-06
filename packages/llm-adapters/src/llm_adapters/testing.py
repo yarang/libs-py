@@ -13,6 +13,13 @@ _SSE_DONE_BLOCK = "data: [DONE]\n\n"
 
 @dataclass
 class RecordedRequest:
+    """FakeTransport가 받은 요청 하나의 기록.
+
+    method·url은 요청의 메서드와 전체 URL이다. headers는 httpx.Headers의 사본이라
+    대소문자 무시 조회가 되고 repr이 Authorization 값을 가린다. json은 요청 본문을
+    파싱한 값이며 본문이 없거나 JSON이 아니면 None이다.
+    """
+
     method: str
     url: str
     headers: Mapping[str, str]

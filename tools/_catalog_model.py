@@ -18,7 +18,8 @@ GUIDE = "uv run python tools/catalog.py generate"
 STALE = "카탈로그가 최신이 아닙니다"
 SYNTAX_ERROR = "구문 오류"
 UNSAFE_VALUE = "쓸 수 없는 문자가 든 값"
-# 노트 태그는 흐름 목록(`[a, b]`)이라 이 문자들을 keywords·used-by 값에 쓸 수 없다(§3-8).
+# 노트 태그는 YAML 흐름 목록(`["a", "b"]`)이다. 태그마다 큰따옴표로 감싸지만, §3-8 계약대로
+# 이 문자들은 keywords·used-by 값에 쓰지 않는다(역슬래시는 따옴표가 이스케이프하므로 보지 않는다).
 TAG_UNSAFE = ',[]"\n\r'
 ID_CONFLICT = "노트 id 충돌"
 CATALOG_JSON = "catalog.json"

@@ -1,7 +1,7 @@
 # libs-py 카탈로그
 > 자동 생성 파일입니다. 고치지 말고 `uv run python tools/catalog.py generate`로 만드세요.
 
-## llm-adapters 0.1.0
+## llm-adapters 0.1.1
 
 LLM 호출 어댑터: OpenAI 호환 chat, 재시도·SSE 전송 계층, provider 프리셋, 테스트용 가짜 전송 계층
 
@@ -9,7 +9,7 @@ LLM 호출 어댑터: OpenAI 호환 chat, 재시도·SSE 전송 계층, provider
 사용처: skills_for_work shared/skills/review-packet/scripts/exaone_review.py
 
 ```toml
-llm-adapters = { git = "https://github.com/yarang/libs-py", tag = "llm-adapters-v0.1.0", subdirectory = "packages/llm-adapters" }
+llm-adapters = { git = "https://github.com/yarang/libs-py", tag = "llm-adapters-v0.1.1", subdirectory = "packages/llm-adapters" }
 ```
 
 ### llm_adapters
@@ -43,9 +43,6 @@ LLM 호출 어댑터 (v0.1). 공개 이름은 설계서 §4를 따른다.
 | resolve_api_key | reexport | → llm_adapters.providers |
 | sse_response | reexport | → llm_adapters.testing |
 
-```python
-```
-
 ### llm_adapters.chat
 
 §4-4 `chat`: OpenAI 호환 `/chat/completions` 클라이언트. 공개 이름은 설계서 §4-4를 따른다.
@@ -57,18 +54,15 @@ LLM 호출 어댑터 (v0.1). 공개 이름은 설계서 §4를 따른다.
 | ToolCall | reexport | → llm_adapters.chat.openai_compat |
 | Usage | reexport | → llm_adapters.chat.openai_compat |
 
-```python
-```
-
 ### llm_adapters.chat.openai_compat
 
 §4-4 `chat.openai_compat`: OpenAI 호환 `/chat/completions` 클라이언트 (행 R2).
 
 | 이름 | 종류 | 설명 |
 |---|---|---|
-| ToolCall | class |  |
-| Usage | class |  |
-| ChatResult | class |  |
+| ToolCall | class | ChatResult.tool_calls에 들어가는 도구 호출 하나. |
+| Usage | class | ChatResult.usage에 들어가는 토큰 사용량 집계. |
+| ChatResult | class | 한 번의 chat 요청에 대한 스트림 응답을 모은 결과. |
 | ChatClient | class | OpenAI 호환 `/chat/completions` 클라이언트. `with` 블록 안에서 쓰거나 끝에 close()한다. |
 
 ```python
@@ -132,7 +126,7 @@ provider 프리셋과 API 키 해결 (설계서 §4-3).
 
 | 이름 | 종류 | 설명 |
 |---|---|---|
-| ProviderSpec | class |  |
+| ProviderSpec | class | ChatClient.from_provider가 읽는 provider 접속 정보. |
 | EXAONE | constant |  |
 | OPENAI | constant |  |
 | OLLAMA | constant |  |
@@ -157,7 +151,7 @@ resolve_api_key(spec: ProviderSpec, *, environ: Mapping[str, str], env_file: Pat
 
 | 이름 | 종류 | 설명 |
 |---|---|---|
-| RecordedRequest | class |  |
+| RecordedRequest | class | FakeTransport가 받은 요청 하나의 기록. |
 | FakeTransport | class | httpx.MockTransport를 감싸, 미리 정한 응답·예외를 차례로 돌려주고 요청을 기록한다. |
 | sse_response | function | chunks를 이어 붙인 text/event-stream 응답을 만든다. done이면 끝에 "data: [DONE]". |
 | error_response | function | 오류 상태 코드와 본문, 헤더를 가진 응답을 만든다. |
@@ -181,7 +175,7 @@ error_response(status: int, body: str='', *, headers: Mapping[str, str] | None=N
 
 | 이름 | 종류 | 설명 |
 |---|---|---|
-| RetryPolicy | class |  |
+| RetryPolicy | class | ChatClient의 재시도 횟수·대기 시간·재시도할 상태 코드를 정한 정책. |
 | iter_sse_data | function | SSE 줄들에서 data 필드의 내용만 차례로 낸다. "[DONE]"을 만나면 멈춘다. |
 
 ```python

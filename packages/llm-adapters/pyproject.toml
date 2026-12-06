@@ -1,6 +1,6 @@
 [project]
 name = "llm-adapters"
-version = "0.1.0"
+version = "0.1.1"
 description = "LLM 호출 어댑터: OpenAI 호환 chat, 재시도·SSE 전송 계층, provider 프리셋, 테스트용 가짜 전송 계층"
 readme = "README.md"
 requires-python = ">=3.11"

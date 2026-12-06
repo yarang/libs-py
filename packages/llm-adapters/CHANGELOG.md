@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.1 (2026-12-06)
+
+동작 변경 없음. 공개 클래스 여섯 개에 docstring을 더했다(카탈로그 설명 칸).
+
+- `chat.openai_compat`: `ToolCall`, `Usage`, `ChatResult`.
+- `providers`: `ProviderSpec`.
+- `testing`: `RecordedRequest`.
+- `transport`: `RetryPolicy`.
+
 ## 0.1.0 (2026-12-05)
 
 처음 배포. 테스트 185건, 커버리지 95%.

@@ -20,6 +20,15 @@ _SSE_DATA_FIELD = "data"
 
 @dataclass(frozen=True, slots=True)
 class RetryPolicy:
+    """ChatClient의 재시도 횟수·대기 시간·재시도할 상태 코드를 정한 정책.
+
+    max_attempts는 첫 시도를 포함한 시도 횟수의 상한이다(기본값 3은 요청을 최대 세 번
+    보낸다). base_delay_s·max_delay_s는 초이고, delay_for는 재시도 전에 기다릴 초를
+    [0, max_delay_s] 안에서 정한다. Retry-After가 정수나 소수로 적힌 초면 그 값을 쓰고,
+    없거나 HTTP-date 같은 숫자가 아닌 값이면 지수 백오프(base_delay_s * 2 ** (attempt - 1))를
+    쓴다. ChatClient는 retry_on_status에 든 상태 코드의 오류와 연결 실패를 재시도한다.
+    """
+
     max_attempts: int = 3  # 첫 시도 포함
     base_delay_s: float = 0.5
     max_delay_s: float = 60.0
