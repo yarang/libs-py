@@ -153,12 +153,15 @@ class ChatClient:
         *,
         model: str | None = None,
         base_url: str | None = None,
+        retry: RetryPolicy = RetryPolicy(),  # noqa: B008  # ChatClient.__init__과 같은 기본값
+        on_retry: Callable[[RetryEvent], None] | None = None,
         **kwargs: Any,
     ) -> "ChatClient":
         """spec의 base_url·default_model·extra_body로 클라이언트를 만든다.
 
         model이 없으면 spec.default_model, 그것도 없으면 ValueError.
         base_url을 주면 spec.base_url 대신 그 주소로 보낸다(spec은 바꾸지 않는다).
+        retry·on_retry는 ChatClient와 같은 뜻이다.
         kwargs의 extra_body는 spec.extra_body 위에 병합된다(같은 키는 인자가 이긴다).
         """
         resolved_model = model if model is not None else spec.default_model
@@ -169,7 +172,9 @@ class ChatClient:
             merged.update(kwargs["extra_body"])
         kwargs["extra_body"] = merged
         resolved_base_url = spec.base_url if base_url is None else base_url
-        return cls(resolved_base_url, api_key, resolved_model, **kwargs)
+        return cls(
+            resolved_base_url, api_key, resolved_model, retry=retry, on_retry=on_retry, **kwargs
+        )
 
     def chat(
         self,
@@ -254,7 +259,8 @@ class ChatClient:
 
     @property
     def model(self) -> str:
-        """생성 시 정해진 모델 이름(from_provider면 해결된 이름). 읽기 전용이다."""
+        """생성 시 정해진 모델 이름(from_provider면 해결된 이름). 읽기 전용이고 close()나
+        with 블록을 벗어난 뒤에도 읽을 수 있다."""
         return self._model
 
     def _request_once(self, body: Mapping[str, Any]) -> ChatResult | _AttemptFailure:

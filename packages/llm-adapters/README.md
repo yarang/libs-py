@@ -22,10 +22,10 @@ print(result.content, result.finish_reason, result.usage.completion_tokens)
 
 - 항상 스트림으로 받아 `ChatResult` 하나로 모읍니다(본문, 추론, 도구 호출, 사용량, TTFT). `usage.reasoning_tokens`는 추론에 쓴 토큰 수입니다(없으면 `None`).
 - `client.model`은 생성 시 정해진 모델 이름입니다(`from_provider`면 해결된 이름).
-- `ChatClient.from_provider(..., base_url=...)`를 주면 프리셋의 `base_url` 대신 그 주소로 보냅니다(프리셋은 바뀌지 않습니다).
+- `ChatClient.from_provider(..., base_url=...)`를 주면 프리셋의 `base_url` 대신 그 주소로 보냅니다(프리셋은 바뀌지 않습니다). `retry`·`on_retry`도 같은 방식으로 키워드 인자로 받습니다.
 - 429·5xx·연결 실패는 `RetryPolicy`대로 재시도합니다. 스트림이 시작된 뒤의 실패와 읽기 타임아웃은 재시도하지 않습니다.
 - 연결 실패를 재시도하지 않으려면 `RetryPolicy(retry_on_connect=False)`를 넘깁니다. 첫 `LLMConnectError`가 그대로 올라옵니다(상태 코드 재시도는 그대로).
-- 재시도할 때마다 알림을 받으려면 `ChatClient(on_retry=...)`에 `RetryEvent`를 받는 콜백을 넘깁니다. 기다리기 직전에 `attempt`·`max_attempts`·`error`·`delay_s`가 들어옵니다.
+- 재시도할 때마다 알림을 받으려면 `ChatClient(on_retry=...)`에 `RetryEvent`를 받는 콜백을 넘깁니다. 기다리기 직전에 `attempt`·`max_attempts`·`error`·`delay_s`가 들어옵니다. `event.error_kind`는 오류 종류 이름입니다(예: `RateLimitError`).
 - 라이브러리는 키를 스스로 찾지 않습니다. `resolve_api_key`는 환경변수 또는 env 파일의 그 키 한 줄만 읽습니다.
 - 예외는 `LLMError` 아래 계층입니다. API 키는 예외 메시지·repr·로그에 나오지 않습니다.
 

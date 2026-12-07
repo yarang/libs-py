@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.3 (2026-12-08)
+
+호환되는 추가. 기존 호출의 동작은 같다. 0.1.2 첫 사용처(exaone_review) 검증에서 나온 요구.
+
+- `ChatClient.from_provider(retry=, on_retry=)`: 재시도 정책과 재시도 알림 콜백을 `base_url`처럼 키워드 전용 인자로 받는다. 기본값은 `ChatClient`와 같다(`RetryPolicy()`, `None`). `**kwargs`로 넘기던 호출도 그대로 동작한다.
+- `ChatClient.model`: `close()`나 `with` 블록을 벗어난 뒤에도 읽을 수 있음을 docstring으로 보장한다(동작은 그대로다).
+- `RetryEvent.error_kind`: 오류 종류 이름(`type(error).__name__`, 예: `"RateLimitError"`)을 돌려주는 읽기 전용 속성. 필드가 아니라서 생성자 인자는 바뀌지 않는다.
+
 ## 0.1.2 (2026-12-07)
 
 호환되는 추가. 기존 호출의 동작은 같다.

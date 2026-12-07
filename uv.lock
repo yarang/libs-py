@@ -414,7 +414,7 @@ source = { virtual = "." }
 
 [[package]]
 name = "llm-adapters"
-version = "0.1.2"
+version = "0.1.3"
 source = { editable = "packages/llm-adapters" }
 dependencies = [
     { name = "httpx" },

@@ -53,13 +53,18 @@ class RetryEvent:
 
     attempt는 방금 실패한 시도 번호(1부터)이고 max_attempts는 정책의 max_attempts다.
     error는 방금 실패한 시도의 오류며 키는 이미 가려져 있다. delay_s는 다음 시도 전에
-    기다릴 초(delay_for 결과)다.
+    기다릴 초(delay_for 결과)다. error_kind는 error의 오류 종류 이름이다.
     """
 
     attempt: int  # 방금 실패한 시도 번호(1부터)
     max_attempts: int  # 정책의 max_attempts
     error: LLMError  # 방금 실패한 시도의 오류(키는 이미 가려진 상태)
     delay_s: float  # 다음 시도 전에 기다릴 초(delay_for 결과)
+
+    @property
+    def error_kind(self) -> str:
+        """error의 오류 종류 이름(예: "RateLimitError"). 읽기 전용 속성이지 필드가 아니다."""
+        return type(self.error).__name__
 
 
 def _retry_after_seconds(value: str) -> float | None:

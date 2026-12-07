@@ -1,7 +1,7 @@
 # libs-py 카탈로그
 > 자동 생성 파일입니다. 고치지 말고 `uv run python tools/catalog.py generate`로 만드세요.
 
-## llm-adapters 0.1.2
+## llm-adapters 0.1.3
 
 LLM 호출 어댑터: OpenAI 호환 chat, 재시도·SSE 전송 계층, provider 프리셋, 테스트용 가짜 전송 계층
 
@@ -9,7 +9,7 @@ LLM 호출 어댑터: OpenAI 호환 chat, 재시도·SSE 전송 계층, provider
 사용처: skills_for_work shared/skills/review-packet/scripts/exaone_review.py
 
 ```toml
-llm-adapters = { git = "https://github.com/yarang/libs-py", tag = "llm-adapters-v0.1.2", subdirectory = "packages/llm-adapters" }
+llm-adapters = { git = "https://github.com/yarang/libs-py", tag = "llm-adapters-v0.1.3", subdirectory = "packages/llm-adapters" }
 ```
 
 ### llm_adapters
@@ -87,7 +87,7 @@ class ChatResult
     elapsed_s: float
 class ChatClient
     __init__(self, base_url: str, api_key: str, model: str, *, timeout_s: float=900.0, connect_timeout_s: float=10.0, retry: RetryPolicy=RetryPolicy(), extra_body: Mapping[str, Any] | None=None, http_client: httpx.Client | None=None, clock: Callable[[], float]=time.monotonic, sleep: Callable[[float], None]=time.sleep, on_retry: Callable[[RetryEvent], None] | None=None) -> None
-    from_provider(cls, spec: ProviderSpec, api_key: str, *, model: str | None=None, base_url: str | None=None, **kwargs: Any) -> 'ChatClient'
+    from_provider(cls, spec: ProviderSpec, api_key: str, *, model: str | None=None, base_url: str | None=None, retry: RetryPolicy=RetryPolicy(), on_retry: Callable[[RetryEvent], None] | None=None, **kwargs: Any) -> 'ChatClient'
     chat(self, messages: Sequence[Mapping[str, Any]], *, tools: Sequence[Mapping[str, Any]] | None=None, tool_choice: Any='auto', max_tokens: int | None=None, temperature: float | None=None, overrides: Mapping[str, Any] | None=None) -> ChatResult
     close(self) -> None
     model: str
@@ -191,6 +191,7 @@ class RetryPolicy
     retry_on_status: frozenset[int]=frozenset({429, 500, 502, 503, 504})
     retry_on_connect: bool=True
 class RetryEvent
+    error_kind: str
     attempt: int
     max_attempts: int
     error: LLMError

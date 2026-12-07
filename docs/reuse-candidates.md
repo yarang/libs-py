@@ -23,10 +23,10 @@
 
 ### 0.1.2 사용처 검증 피드백 (2026-12-07)
 
-`exaone_review.py`를 0.1.2로 올리며(skills_for_work 38ae8cf) 나온 요구입니다. 반영한 다섯 건은 기대대로 동작했고 우회 코드 네 곳이 사라졌습니다. 다음 버전 설계 때 검토합니다.
+`exaone_review.py`를 0.1.2로 올리며(skills_for_work 38ae8cf) 나온 요구입니다. 반영한 다섯 건은 기대대로 동작했고 우회 코드 네 곳이 사라졌습니다. 세 건 모두 0.1.3(2026-12-08)에 반영했습니다.
 
-| 후보 | 근거 | 제안 |
+| 후보 | 근거 | 반영 |
 |---|---|---|
-| `from_provider`에 `retry`·`on_retry` 명시 | `**kwargs`로만 받아 오타가 런타임 `TypeError`로만 드러남 | `base_url`처럼 키워드 인자로 시그니처에 드러냄 |
-| `ChatClient.model` 닫은 뒤 읽기 보장 | 지금은 구현 사실(`_model`을 지우지 않음)에만 기댐 | docstring에 「close() 뒤에도 읽을 수 있다」 |
-| `RetryEvent`의 오류 종류 이름 | 사람이 읽는 알림 줄마다 `type(event.error).__name__` 관용구가 필요 | `error_kind: str` 같은 속성(쓰는 곳이 둘 이상 생기면) |
+| `from_provider`에 `retry`·`on_retry` 명시 | `**kwargs`로만 받아 오타가 런타임 `TypeError`로만 드러남 | 0.1.3 `from_provider(retry=, on_retry=)` |
+| `ChatClient.model` 닫은 뒤 읽기 보장 | 지금은 구현 사실(`_model`을 지우지 않음)에만 기댐 | 0.1.3 docstring·테스트로 보장 |
+| `RetryEvent`의 오류 종류 이름 | 사람이 읽는 알림 줄마다 `type(event.error).__name__` 관용구가 필요 | 0.1.3 `RetryEvent.error_kind` 속성(사용처 exaone_review) |
