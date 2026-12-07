@@ -4,7 +4,7 @@
   "packages": [
     {
       "name": "llm-adapters",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "import": "llm_adapters",
       "description": "LLM 호출 어댑터: OpenAI 호환 chat, 재시도·SSE 전송 계층, provider 프리셋, 테스트용 가짜 전송 계층",
       "keywords": [
@@ -31,8 +31,8 @@
       "used_by": [
         "skills_for_work shared/skills/review-packet/scripts/exaone_review.py"
       ],
-      "tag": "llm-adapters-v0.1.1",
-      "install": "llm-adapters = { git = \"https://github.com/yarang/libs-py\", tag = \"llm-adapters-v0.1.1\", subdirectory = \"packages/llm-adapters\" }",
+      "tag": "llm-adapters-v0.1.2",
+      "install": "llm-adapters = { git = \"https://github.com/yarang/libs-py\", tag = \"llm-adapters-v0.1.2\", subdirectory = \"packages/llm-adapters\" }",
       "modules": [
         {
           "module": "llm_adapters",
@@ -113,6 +113,11 @@
               "name": "RecordedRequest",
               "kind": "reexport",
               "reexport_of": "llm_adapters.testing"
+            },
+            {
+              "name": "RetryEvent",
+              "kind": "reexport",
+              "reexport_of": "llm_adapters.transport"
             },
             {
               "name": "RetryExhaustedError",
@@ -214,7 +219,8 @@
               "fields": [
                 "prompt_tokens: int | None=None",
                 "completion_tokens: int | None=None",
-                "total_tokens: int | None=None"
+                "total_tokens: int | None=None",
+                "reasoning_tokens: int | None=None"
               ]
             },
             {
@@ -240,10 +246,11 @@
               "signature": "class ChatClient",
               "summary": "OpenAI 호환 `/chat/completions` 클라이언트. `with` 블록 안에서 쓰거나 끝에 close()한다.",
               "methods": [
-                "__init__(self, base_url: str, api_key: str, model: str, *, timeout_s: float=900.0, connect_timeout_s: float=10.0, retry: RetryPolicy=RetryPolicy(), extra_body: Mapping[str, Any] | None=None, http_client: httpx.Client | None=None, clock: Callable[[], float]=time.monotonic, sleep: Callable[[float], None]=time.sleep) -> None",
-                "from_provider(cls, spec: ProviderSpec, api_key: str, *, model: str | None=None, **kwargs: Any) -> 'ChatClient'",
+                "__init__(self, base_url: str, api_key: str, model: str, *, timeout_s: float=900.0, connect_timeout_s: float=10.0, retry: RetryPolicy=RetryPolicy(), extra_body: Mapping[str, Any] | None=None, http_client: httpx.Client | None=None, clock: Callable[[], float]=time.monotonic, sleep: Callable[[float], None]=time.sleep, on_retry: Callable[[RetryEvent], None] | None=None) -> None",
+                "from_provider(cls, spec: ProviderSpec, api_key: str, *, model: str | None=None, base_url: str | None=None, **kwargs: Any) -> 'ChatClient'",
                 "chat(self, messages: Sequence[Mapping[str, Any]], *, tools: Sequence[Mapping[str, Any]] | None=None, tool_choice: Any='auto', max_tokens: int | None=None, temperature: float | None=None, overrides: Mapping[str, Any] | None=None) -> ChatResult",
-                "close(self) -> None"
+                "close(self) -> None",
+                "model: str"
               ],
               "fields": []
             }
@@ -437,7 +444,21 @@
                 "max_attempts: int=3",
                 "base_delay_s: float=0.5",
                 "max_delay_s: float=60.0",
-                "retry_on_status: frozenset[int]=frozenset({429, 500, 502, 503, 504})"
+                "retry_on_status: frozenset[int]=frozenset({429, 500, 502, 503, 504})",
+                "retry_on_connect: bool=True"
+              ]
+            },
+            {
+              "name": "RetryEvent",
+              "kind": "class",
+              "signature": "class RetryEvent",
+              "summary": "ChatClient가 재시도하기 직전에 on_retry로 알리는 정보.",
+              "methods": [],
+              "fields": [
+                "attempt: int",
+                "max_attempts: int",
+                "error: LLMError",
+                "delay_s: float"
               ]
             },
             {

@@ -29,7 +29,7 @@ from llm_adapters.errors import (
     StreamProtocolError,
 )
 from llm_adapters.providers import ProviderSpec
-from llm_adapters.transport import RetryPolicy, iter_sse_data
+from llm_adapters.transport import RetryEvent, RetryPolicy, iter_sse_data
 
 logger = logging.getLogger(__name__)
 
@@ -72,12 +72,14 @@ class Usage:
 
     각 값은 토큰 수다. 스트림에 usage 청크가 없거나 청크에 해당 집계가 없으면 None이고,
     정수가 아닌 값도 None으로 둔다. usage 청크가 여러 번 오면 마지막 청크의 값 전체로
-    바뀌고 이전 청크와 합치지 않는다.
+    바뀌고 이전 청크와 합치지 않는다. reasoning_tokens는 추론에 쓴 토큰 수로
+    completion_tokens_details.reasoning_tokens에서 읽는다.
     """
 
     prompt_tokens: int | None = None
     completion_tokens: int | None = None
     total_tokens: int | None = None
+    reasoning_tokens: int | None = None  # completion_tokens_details.reasoning_tokens
 
 
 @dataclass(frozen=True, slots=True)
@@ -125,6 +127,7 @@ class ChatClient:
         http_client: httpx.Client | None = None,  # 주입 시 close()는 닫지 않음 (호출자 소유)
         clock: Callable[[], float] = time.monotonic,
         sleep: Callable[[float], None] = time.sleep,
+        on_retry: Callable[[RetryEvent], None] | None = None,  # 재시도 직전 알림
     ) -> None:
         self._base_url = strip_trailing_slashes(base_url)
         self._model = model
@@ -133,6 +136,7 @@ class ChatClient:
         self._extra_body: dict[str, Any] = dict(extra_body) if extra_body else {}
         self._clock = clock
         self._sleep = sleep
+        self._on_retry = on_retry
         self._headers = _headers(api_key)
         self._http = (
             http_client
@@ -148,11 +152,13 @@ class ChatClient:
         api_key: str,
         *,
         model: str | None = None,
+        base_url: str | None = None,
         **kwargs: Any,
     ) -> "ChatClient":
         """spec의 base_url·default_model·extra_body로 클라이언트를 만든다.
 
         model이 없으면 spec.default_model, 그것도 없으면 ValueError.
+        base_url을 주면 spec.base_url 대신 그 주소로 보낸다(spec은 바꾸지 않는다).
         kwargs의 extra_body는 spec.extra_body 위에 병합된다(같은 키는 인자가 이긴다).
         """
         resolved_model = model if model is not None else spec.default_model
@@ -162,7 +168,8 @@ class ChatClient:
         if kwargs.get("extra_body") is not None:
             merged.update(kwargs["extra_body"])
         kwargs["extra_body"] = merged
-        return cls(spec.base_url, api_key, resolved_model, **kwargs)
+        resolved_base_url = spec.base_url if base_url is None else base_url
+        return cls(resolved_base_url, api_key, resolved_model, **kwargs)
 
     def chat(
         self,
@@ -176,8 +183,10 @@ class ChatClient:
     ) -> ChatResult:
         """요청을 보내 스트림 응답을 결과 하나로 모아 돌려준다.
 
-        연결 실패·retry_on_status 상태 오류는 retry 정책에 따라 다시 시도하고,
-        횟수를 다 쓰면 RetryExhaustedError를 올린다. 그 밖의 오류는 바로 올린다.
+        연결 실패(retry_on_connect)·retry_on_status 상태 오류는 retry 정책에 따라 다시
+        시도하고, 횟수를 다 쓰면 RetryExhaustedError를 올린다. 그 밖의 오류는 바로 올린다.
+        재시도할 때마다 on_retry가 있으면 그것을 부르는데, 콜백이 올린 예외는 잡지 않고
+        그대로 퍼진다(그때는 기다리지도 재시도하지도 않는다).
         """
         body = _build_body(
             self._model,
@@ -194,7 +203,7 @@ class ChatClient:
             outcome = self._request_once(body)
             if isinstance(outcome, ChatResult):
                 return outcome
-            if not _is_retryable(outcome.error, self._retry.retry_on_status):
+            if not _is_retryable(outcome.error, self._retry):
                 raise outcome.error
             if attempt >= self._retry.max_attempts:
                 raise RetryExhaustedError(
@@ -202,16 +211,32 @@ class ChatClient:
                     attempts=attempt,
                     last_error=outcome.error,
                 ) from outcome.error
-            delay_s = self._retry.delay_for(attempt, outcome.retry_after)
-            logger.debug(
-                "chat request failed (attempt %d/%d, %s); retrying in %.3fs",
-                attempt,
-                self._retry.max_attempts,
-                type(outcome.error).__name__,
-                delay_s,
-            )
-            self._sleep(delay_s)
+            self._wait_before_retry(outcome, attempt)
             attempt += 1
+
+    def _wait_before_retry(self, failure: _AttemptFailure, attempt: int) -> None:
+        """재시도 직전에 on_retry로 알린 뒤 정책이 정한 초만큼 기다린다.
+
+        attempt는 방금 실패한 시도 번호(1부터)다.
+        """
+        delay_s = self._retry.delay_for(attempt, failure.retry_after)
+        logger.debug(
+            "chat request failed (attempt %d/%d, %s); retrying in %.3fs",
+            attempt,
+            self._retry.max_attempts,
+            type(failure.error).__name__,
+            delay_s,
+        )
+        if self._on_retry is not None:
+            self._on_retry(
+                RetryEvent(
+                    attempt=attempt,
+                    max_attempts=self._retry.max_attempts,
+                    error=failure.error,
+                    delay_s=delay_s,
+                )
+            )
+        self._sleep(delay_s)
 
     def close(self) -> None:
         """직접 만든 httpx.Client만 닫는다. 주입받은 것은 호출자 소유라 그대로 둔다."""
@@ -226,6 +251,11 @@ class ChatClient:
 
     def __repr__(self) -> str:  # base_url과 model만. api_key는 절대 포함하지 않음
         return f"{type(self).__name__}(base_url={self._base_url!r}, model={self._model!r})"
+
+    @property
+    def model(self) -> str:
+        """생성 시 정해진 모델 이름(from_provider면 해결된 이름). 읽기 전용이다."""
+        return self._model
 
     def _request_once(self, body: Mapping[str, Any]) -> ChatResult | _AttemptFailure:
         """요청 한 번을 보내 결과(또는 재시도 후보 오류)를 돌려준다."""
@@ -339,11 +369,12 @@ def _mask_secret(text: str, secret: str) -> str:
     return text.replace(secret, _SECRET_MASK)
 
 
-def _is_retryable(error: LLMError, retry_on_status: frozenset[int]) -> bool:
-    """연결 실패는 늘, 상태 오류는 retry_on_status에 있을 때만 재시도한다."""
+def _is_retryable(error: LLMError, policy: RetryPolicy) -> bool:
+    """재시도 대상인지 판단한다. 연결 실패는 retry_on_connect가 참일 때만,
+    상태 오류는 retry_on_status에 있을 때만 재시도한다."""
     if isinstance(error, LLMConnectError):
-        return True
-    return isinstance(error, HTTPStatusError) and error.status in retry_on_status
+        return policy.retry_on_connect
+    return isinstance(error, HTTPStatusError) and error.status in policy.retry_on_status
 
 
 def _transport_error(exc: httpx.RequestError, *, stream_started: bool, url: str) -> LLMError:
@@ -398,6 +429,17 @@ def _optional_int(value: object) -> int | None:
     if isinstance(value, bool) or not isinstance(value, int):
         return None
     return value
+
+
+def _reasoning_tokens(value: object) -> int | None:
+    """completion_tokens_details.reasoning_tokens.
+
+    details가 없거나(None) 객체가 아니면 None으로 둔다. 집계는 부가 정보라 프로토콜 오류를
+    올리지 않는다(_optional_int와 같은 이유).
+    """
+    if not isinstance(value, Mapping):
+        return None
+    return _optional_int(value.get("reasoning_tokens"))
 
 
 def _reasoning_text(delta: Mapping[str, object]) -> str:
@@ -478,6 +520,7 @@ class _StreamAccumulator:
             prompt_tokens=_optional_int(value.get("prompt_tokens")),
             completion_tokens=_optional_int(value.get("completion_tokens")),
             total_tokens=_optional_int(value.get("total_tokens")),
+            reasoning_tokens=_reasoning_tokens(value.get("completion_tokens_details")),
         )
 
     def _feed_choice(self, choice: object) -> None:

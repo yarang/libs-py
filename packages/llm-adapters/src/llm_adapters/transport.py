@@ -5,6 +5,8 @@ import re
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 
+from llm_adapters.errors import LLMError
+
 # 2.0 ** 1024부터 float 오버플로다. 지수를 1023까지 자르면 계산 결과는 여전히
 # max_delay_s 이상이라, [0, max_delay_s]로 자른 값이 달라지지 않는다.
 _MAX_BACKOFF_EXPONENT = 1023
@@ -26,13 +28,15 @@ class RetryPolicy:
     보낸다). base_delay_s·max_delay_s는 초이고, delay_for는 재시도 전에 기다릴 초를
     [0, max_delay_s] 안에서 정한다. Retry-After가 정수나 소수로 적힌 초면 그 값을 쓰고,
     없거나 HTTP-date 같은 숫자가 아닌 값이면 지수 백오프(base_delay_s * 2 ** (attempt - 1))를
-    쓴다. ChatClient는 retry_on_status에 든 상태 코드의 오류와 연결 실패를 재시도한다.
+    쓴다. ChatClient는 retry_on_status에 든 상태 코드의 오류를 재시도하고, 연결 실패는
+    retry_on_connect가 참일 때만 재시도한다.
     """
 
     max_attempts: int = 3  # 첫 시도 포함
     base_delay_s: float = 0.5
     max_delay_s: float = 60.0
     retry_on_status: frozenset[int] = frozenset({429, 500, 502, 503, 504})
+    retry_on_connect: bool = True  # 거짓이면 첫 연결 실패(LLMConnectError)를 그대로 올린다
 
     def delay_for(self, attempt: int, retry_after: str | None) -> float:
         """attempt(1부터) 번째 재시도 전에 기다릴 초. 결과는 [0, max_delay_s] 안이다."""
@@ -41,6 +45,21 @@ class RetryPolicy:
             if seconds is not None:
                 return _clamp(seconds, self.max_delay_s)
         return _clamp(_backoff_delay(self.base_delay_s, attempt), self.max_delay_s)
+
+
+@dataclass(frozen=True, slots=True)
+class RetryEvent:
+    """ChatClient가 재시도하기 직전에 on_retry로 알리는 정보.
+
+    attempt는 방금 실패한 시도 번호(1부터)이고 max_attempts는 정책의 max_attempts다.
+    error는 방금 실패한 시도의 오류며 키는 이미 가려져 있다. delay_s는 다음 시도 전에
+    기다릴 초(delay_for 결과)다.
+    """
+
+    attempt: int  # 방금 실패한 시도 번호(1부터)
+    max_attempts: int  # 정책의 max_attempts
+    error: LLMError  # 방금 실패한 시도의 오류(키는 이미 가려진 상태)
+    delay_s: float  # 다음 시도 전에 기다릴 초(delay_for 결과)
 
 
 def _retry_after_seconds(value: str) -> float | None:

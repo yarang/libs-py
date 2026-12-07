@@ -25,7 +25,7 @@ from llm_adapters.testing import (
     error_response,
     sse_response,
 )
-from llm_adapters.transport import RetryPolicy, iter_sse_data
+from llm_adapters.transport import RetryEvent, RetryPolicy, iter_sse_data
 
 __all__ = [
     "EXAONE",
@@ -43,6 +43,7 @@ __all__ = [
     "ProviderSpec",
     "RateLimitError",
     "RecordedRequest",
+    "RetryEvent",
     "RetryExhaustedError",
     "RetryPolicy",
     "StreamProtocolError",

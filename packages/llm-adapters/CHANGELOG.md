@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.2 (2026-12-07)
+
+호환되는 추가. 기존 호출의 동작은 같다.
+
+- `Usage.reasoning_tokens`: usage 청크의 `completion_tokens_details.reasoning_tokens`를 담는다. 없거나 정수가 아니면 `None`(프로토콜 오류 아님).
+- `RetryPolicy.retry_on_connect`: 거짓이면 첫 연결 실패(`LLMConnectError`)를 그대로 올리고 재시도하지 않는다(기본값 `True`). 상태 코드 재시도는 그대로다.
+- `RetryEvent`, `ChatClient(on_retry=)`: 재시도로 기다리기 직전에 `RetryEvent(attempt, max_attempts, error, delay_s)`를 넘겨 콜백을 부른다. 콜백이 올린 예외는 그대로 퍼진다.
+- `ChatClient.model`: 생성 시 정해진 모델 이름을 돌려주는 읽기 전용 속성.
+- `ChatClient.from_provider(base_url=)`: `spec.base_url` 대신 쓸 주소. `spec`은 바꾸지 않는다.
+
 ## 0.1.1 (2026-12-06)
 
 동작 변경 없음. 공개 클래스 여섯 개에 docstring을 더했다(카탈로그 설명 칸).
