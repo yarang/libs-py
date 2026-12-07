@@ -20,3 +20,13 @@
 | 재시도 알림 | 재시도 사실을 DEBUG 로그로만 알 수 있어 사용처가 로거에 핸들러를 담 | 0.1.2 `ChatClient(on_retry=)`, `RetryEvent` |
 | `ChatClient.model` 읽기 | 사용처가 모델 이름을 따로 들고 있어야 함 | 0.1.2 `ChatClient.model` |
 | `from_provider(base_url=)` | `EXAONE_BASE_URL` 덮어쓰기에 `dataclasses.replace`가 필요 | 0.1.2 `from_provider(base_url=)` |
+
+### 0.1.2 사용처 검증 피드백 (2026-12-07)
+
+`exaone_review.py`를 0.1.2로 올리며(skills_for_work 38ae8cf) 나온 요구입니다. 반영한 다섯 건은 기대대로 동작했고 우회 코드 네 곳이 사라졌습니다. 다음 버전 설계 때 검토합니다.
+
+| 후보 | 근거 | 제안 |
+|---|---|---|
+| `from_provider`에 `retry`·`on_retry` 명시 | `**kwargs`로만 받아 오타가 런타임 `TypeError`로만 드러남 | `base_url`처럼 키워드 인자로 시그니처에 드러냄 |
+| `ChatClient.model` 닫은 뒤 읽기 보장 | 지금은 구현 사실(`_model`을 지우지 않음)에만 기댐 | docstring에 「close() 뒤에도 읽을 수 있다」 |
+| `RetryEvent`의 오류 종류 이름 | 사람이 읽는 알림 줄마다 `type(event.error).__name__` 관용구가 필요 | `error_kind: str` 같은 속성(쓰는 곳이 둘 이상 생기면) |
